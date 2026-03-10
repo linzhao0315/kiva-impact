@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kiva Impact Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ========== FONT FACES ========== */
+@font-face { font-family: 'Kiva Post Grotesk'; src: url('fonts/KivaPostGrot-Book.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Kiva Post Grotesk'; src: url('fonts/KivaPostGrot-Medium.woff') format('woff'); font-weight: 500 600; font-display: swap; }
+@font-face { font-family: 'Kiva Post Grotesk'; src: url('fonts/KivaPostGrot-Bold.woff') format('woff'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Dovetail MVB'; src: url('fonts/DovetailMVB-Regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Dovetail MVB'; src: url('fonts/DovetailMVB-Medium.otf') format('opentype'); font-weight: 500 600; font-display: swap; }
+
+/* ========== RESET & BASE ========== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-weight: 400;
+  color: #2e271e;
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+img { display: block; max-width: 100%; }
+button { cursor: pointer; font-family: inherit; border: none; background: none; }
+
+/* ========== SHIMMER ========== */
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+/* ========== PULSE / POP KEYFRAMES (for map markers) ========== */
+@keyframes markerPulse {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+  100% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+}
+@keyframes markerPopIn {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  60% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* ========== DONATE PULSE ========== */
+@keyframes donatePulse {
+  0% { box-shadow: 0 0 0 0 rgba(39, 106, 67, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(39, 106, 67, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(39, 106, 67, 0); }
+}
+
+/* ========== PRIMARY NAV ========== */
+.nav-main {
+  position: sticky; top: 0; z-index: 1000;
+  height: 80px; background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 32px;
+}
+.nav-left {
+  display: flex; align-items: center; gap: 24px;
+}
+.nav-logo {
+  font-family: 'Dovetail MVB', serif;
+  font-weight: 500; font-size: 22px; color: #276a43;
+  letter-spacing: -0.5px; text-decoration: none;
+}
+.nav-link-dropdown {
+  display: flex; align-items: center; gap: 4px;
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-weight: 500; font-size: 17px; color: #212121;
+  text-decoration: none; cursor: pointer;
+  background: none; border: none;
+}
+.nav-link-dropdown svg { flex-shrink: 0; }
+.nav-center {
+  flex: 1; max-width: 480px; margin: 0 32px;
+}
+.nav-search {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid #9e9e9e; border-radius: 4px;
+  height: 48px; padding: 0 14px; width: 100%;
+}
+.nav-search svg { flex-shrink: 0; color: #757575; }
+.nav-search input {
+  border: none; outline: none; flex: 1;
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 17px; font-weight: 400; color: #212121;
+  background: transparent;
+}
+.nav-search input::placeholder { color: #757575; }
+.nav-right {
+  display: flex; align-items: center; gap: 20px;
+}
+.nav-text-link {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-weight: 500; font-size: 17px; color: #212121;
+  text-decoration: none;
+}
+.nav-support-btn {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-weight: 500; font-size: 17px; color: #212121;
+  border: 1px solid #212121; border-radius: 16px;
+  padding: 8px 20px; background: none; cursor: pointer;
+  white-space: nowrap;
+}
+.nav-support-btn:hover { background: #f5f5f5; }
+.nav-credit-badge {
+  background: #f5f5f5; border-radius: 4px;
+  padding: 4px 10px;
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-weight: 500; font-size: 17px; color: #212121;
+}
+.nav-account-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #212121; transition: background 0.2s;
+  background: none; border: none; cursor: pointer;
+}
+.nav-account-btn:hover { background: #f5f5f5; }
+
+/* ========== SECONDARY NAV ========== */
+.nav-secondary {
+  height: 48px; background: #f5f5f5;
+  display: flex; align-items: center; gap: 32px;
+  padding: 0 64px;
+}
+.nav-tab {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 17px; font-weight: 500; color: #276a43;
+  text-decoration: none; padding: 12px 0; position: relative;
+}
+.nav-tab.active::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px; background: #276a43; border-radius: 1px;
+}
+
+/* ========== HERO (SIDE-BY-SIDE) ========== */
+.hero {
+  display: flex; align-items: flex-start;
+  padding: 40px 64px; gap: 40px;
+  background: #fff;
+}
+.hero-left {
+  width: 461px; flex-shrink: 0;
+  display: flex; flex-direction: column;
+}
+.hero-avatar {
+  width: 104px; height: 104px; border-radius: 50%;
+  border: 4px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  object-fit: cover; margin-bottom: 16px;
+  opacity: 0; transform: translateY(20px);
+  transition: all 0.7s cubic-bezier(0.22,1,0.36,1);
+}
+.hero-left.entered .hero-avatar { opacity: 1; transform: translateY(0); }
+.hero-label {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 17px; font-weight: 500; color: #212121; margin-bottom: 8px;
+  opacity: 0; transform: translateY(12px);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1) 0.15s;
+}
+.hero-left.entered .hero-label { opacity: 1; transform: translateY(0); }
+.hero-title {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 26px; letter-spacing: -0.52px;
+  color: #212121; margin-bottom: 12px;
+  opacity: 0; transform: translateY(12px);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1) 0.25s;
+}
+.hero-left.entered .hero-title { opacity: 1; transform: translateY(0); }
+.hero-desc {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 17px; font-weight: 400; line-height: 1.5; color: #212121;
+  margin-bottom: 24px;
+  opacity: 0; transform: translateY(12px);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1) 0.35s;
+}
+.hero-left.entered .hero-desc { opacity: 1; transform: translateY(0); }
+.hero-stats {
+  display: flex; gap: 32px; margin-bottom: 24px;
+  opacity: 0; transform: translateY(12px);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1) 0.45s;
+}
+.hero-left.entered .hero-stats { opacity: 1; transform: translateY(0); }
+.hero-stat { text-align: left; }
+.hero-stat-value {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 22px; color: #212121;
+}
+.hero-stat-label {
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 14px; font-weight: 500; color: #757575; margin-top: 4px;
+}
+.hero-actions {
+  display: flex; gap: 12px; align-items: center;
+  opacity: 0; transform: translateY(12px);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1) 0.55s;
+}
+.hero-left.entered .hero-actions { opacity: 1; transform: translateY(0); }
+.hero-share-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid #212121; background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background 0.2s;
+}
+.hero-share-btn:hover { background: #f5f5f5; }
+.btn-outline {
+  background: #fff; color: #212121;
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 14px; font-weight: 500;
+  padding: 10px 24px; border-radius: 16px;
+  border: 1px solid #212121;
+  transition: background 0.2s;
+}
+.btn-outline:hover { background: #f5f5f5; }
+.btn-primary {
+  background: #276a43; color: #f5f5f5;
+  font-family: 'Kiva Post Grotesk', sans-serif;
+  font-size: 14px; font-weight: 500;
+  padding: 10px 24px; border-radius: 16px; width: 133px;
+  text-align: center;
+  transition: background 0.2s;
+  animation: donatePulse 2s infinite;
+}
+.btn-primary:hover { background: #1e5535; }
+
+.hero-right {
+  flex: 1; max-width: 659px;
+}
+.hero-right img {
+  width: 100%; height: 399px; object-fit: cover;
+  border-radius: 20px;
+}
+
+/* ========== SECTION 1: BORROWER CARDS ========== */
+.section-borrowers { background: #fafbfc; padding: 64px 24px; }
+.section-borrowers-inner {
+  max-width: 900px; margin: 0 auto;
+  background: #fff; border-radius: 20px;
+  padding: 48px 32px; text-align: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  overflow: hidden;
+}
+.section-borrowers-title {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 26px; letter-spacing: -0.22px;
+  color: #2e271e; margin-bottom: 8px;
+}
+.section-borrowers-subtitle {
+  font-size: 16px; color: #757575; margin-bottom: 32px;
+}
+.cards-row {
+  display: flex; gap: 16px; justify-content: center;
+  margin-bottom: 32px; flex-wrap: wrap;
+}
+.borrower-card {
+  width: 183px; height: 226px;
+  border-radius: 11px; overflow: hidden;
+  box-shadow: 0 2.78px 8.33px rgba(0,0,0,0.08);
+  background: #fff; position: relative; flex-shrink: 0;
+}
+/* Skeleton layer */
+.borrower-card .card-skeleton {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column;
+  transition: opacity 0.6s cubic-bezier(0.22,1,0.36,1);
+}
+.borrower-card .card-skeleton .skel-image {
+  height: 148px; width: 100%;
+  background: linear-gradient(90deg, #e8e5e0 25%, #f0edea 50%, #e8e5e0 75%);
+  background-size: 400px 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+  display: flex; align-items: center; justify-content: center;
+}
+.borrower-card .card-skeleton .skel-icon {
+  width: 69px; height: 69px; border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+}
+.borrower-card .card-skeleton .skel-body { padding: 10px 12px; flex: 1; }
+.borrower-card .card-skeleton .skel-line {
+  height: 8px; border-radius: 4px; margin-bottom: 6px;
+  background: linear-gradient(90deg, #e8e5e0 25%, #f0edea 50%, #e8e5e0 75%);
+  background-size: 400px 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+.borrower-card .card-skeleton .skel-line:nth-child(1) { width: 70%; }
+.borrower-card .card-skeleton .skel-line:nth-child(2) { width: 90%; }
+.borrower-card .card-skeleton .skel-line-green {
+  height: 8px; width: 50%; border-radius: 4px; margin-top: 4px;
+  background: linear-gradient(90deg, #c3ddd0 25%, #d6ebe1 50%, #c3ddd0 75%);
+  background-size: 400px 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+/* Real content layer */
+.borrower-card .card-real {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column;
+  opacity: 0; transition: opacity 0.6s cubic-bezier(0.22,1,0.36,1);
+}
+.borrower-card .card-real .card-img-wrap {
+  height: 148px; overflow: hidden; position: relative;
+}
+.borrower-card .card-real .card-img-wrap img {
+  width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.05);
+  transition: transform 0.8s cubic-bezier(0.22,1,0.36,1);
+}
+.borrower-card.revealed .card-real .card-img-wrap img { transform: scale(1); }
+.borrower-card .card-real .card-location {
+  position: absolute; bottom: 6px; left: 6px;
+  background: rgba(255,255,255,0.92); border-radius: 10px;
+  padding: 3px 8px; font-size: 10px; font-weight: 500; color: #2e271e;
+  transform: translateY(8px); opacity: 0;
+  transition: all 0.4s cubic-bezier(0.22,1,0.36,1) 0.2s;
+}
+.borrower-card.revealed .card-real .card-location { transform: translateY(0); opacity: 1; }
+.borrower-card .card-real .card-body {
+  padding: 8px 10px; flex: 1;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.borrower-card .card-real .card-name {
+  font-size: 12px; font-weight: 700; color: #2e271e;
+  opacity: 0; transform: translateY(6px);
+  transition: all 0.4s cubic-bezier(0.22,1,0.36,1) 0.3s;
+}
+.borrower-card.revealed .card-real .card-name { opacity: 1; transform: translateY(0); }
+.borrower-card .card-real .card-desc {
+  font-size: 11px; color: #635544; line-height: 1.3;
+  opacity: 0; transform: translateY(6px);
+  transition: all 0.4s cubic-bezier(0.22,1,0.36,1) 0.4s;
+}
+.borrower-card.revealed .card-real .card-desc { opacity: 1; transform: translateY(0); }
+.borrower-card .card-real .card-link {
+  font-size: 11px; font-weight: 500; color: #276a43;
+  text-decoration: none; margin-top: auto;
+  opacity: 0; transition: opacity 0.4s cubic-bezier(0.22,1,0.36,1) 0.5s;
+}
+.borrower-card.revealed .card-real .card-link { opacity: 1; }
+/* Revealed state */
+.borrower-card.revealed .card-skeleton { opacity: 0; pointer-events: none; }
+.borrower-card.revealed .card-real { opacity: 1; }
+
+.section-borrowers .cta-btn {
+  display: inline-block; background: #276a43; color: #fff;
+  font-size: 15px; font-weight: 500;
+  padding: 12px 28px; border-radius: 16px;
+  transition: background 0.2s; text-decoration: none;
+}
+.section-borrowers .cta-btn:hover { background: #1e5535; }
+
+/* ========== SECTION 2: IMPACT STATS ========== */
+.section-impact { background: #edf4f1; padding: 64px 24px; overflow: hidden; }
+.section-impact-inner { max-width: 900px; margin: 0 auto; }
+.section-impact-title {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 22px; letter-spacing: -0.22px;
+  color: #2e271e; margin-bottom: 32px; text-align: center;
+  opacity: 0; transform: translateY(20px);
+  transition: all 0.7s cubic-bezier(0.22,1,0.36,1);
+}
+.section-impact-title.entered { opacity: 1; transform: translateY(0); }
+
+.stat-cards { display: flex; gap: 16px; margin-bottom: 48px; flex-wrap: wrap; justify-content: center; }
+.stat-card {
+  flex: 1; min-width: 240px; max-width: 300px;
+  background: #fff; border-radius: 12px; padding: 24px 16px;
+  text-align: center;
+  opacity: 0; transform: scale(0.9);
+  transition: all 0.6s cubic-bezier(0.22,1,0.36,1);
+}
+.stat-card.entered { opacity: 1; transform: scale(1); }
+.stat-card:nth-child(2) { transition-delay: 0.15s; }
+.stat-card:nth-child(3) { transition-delay: 0.3s; }
+
+.stat-ring-wrap { width: 48px; height: 48px; margin: 0 auto 12px; }
+.stat-ring-wrap svg { width: 48px; height: 48px; }
+.stat-ring-bg { fill: none; stroke: #edf4f1; stroke-width: 4; }
+.stat-ring-fg {
+  fill: none; stroke: #276a43; stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 113;
+  stroke-dashoffset: 113;
+  transform: rotate(-90deg); transform-origin: center;
+  transition: stroke-dashoffset 1.5s ease-out;
+}
+/* Card 1: 91% -> offset = 113 * (1 - 0.91) = ~10.17 */
+.stat-card:nth-child(1).entered .stat-ring-fg {
+  stroke-dashoffset: 10.17;
+  transition-delay: 0.4s;
+}
+/* Card 2: 88% -> offset = 113 * (1 - 0.88) = ~13.56 */
+.stat-card:nth-child(2).entered .stat-ring-fg {
+  stroke-dashoffset: 13.56;
+  transition-delay: 0.7s;
+}
+/* Card 3: 89% -> offset = 113 * (1 - 0.89) = ~12.43 */
+.stat-card:nth-child(3).entered .stat-ring-fg {
+  stroke-dashoffset: 12.43;
+  transition-delay: 1.0s;
+}
+.stat-text { font-size: 14px; font-weight: 500; color: #2e271e; line-height: 1.5; }
+
+.quote-row { display: flex; gap: 32px; align-items: stretch; flex-wrap: wrap; }
+.quote-photo {
+  width: 452px; max-width: 100%; flex-shrink: 0;
+  border-radius: 12px; overflow: hidden;
+  opacity: 0; transform: translateX(-30px);
+  transition: all 0.8s cubic-bezier(0.22,1,0.36,1);
+}
+.quote-photo.entered { opacity: 1; transform: translateX(0); }
+.quote-photo img { width: 100%; height: 322px; object-fit: cover; }
+.quote-content {
+  flex: 1; min-width: 260px;
+  display: flex; flex-direction: column; justify-content: center;
+  opacity: 0; transform: translateX(30px);
+  transition: all 0.8s cubic-bezier(0.22,1,0.36,1) 0.2s;
+}
+.quote-content.entered { opacity: 1; transform: translateX(0); }
+.quote-text {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 22px; letter-spacing: -0.22px;
+  color: #2e271e; line-height: 1.4; margin-bottom: 16px;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 1s cubic-bezier(0.22,1,0.36,1) 0.5s;
+}
+.quote-content.entered .quote-text { clip-path: inset(0 0 0 0); }
+.quote-attr { font-size: 14px; color: #635544; }
+.quote-attr strong { font-weight: 500; }
+.quote-share-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 500; color: #276a43;
+  margin-top: 8px; padding: 0;
+}
+
+/* ========== SECTION 3: BAR CHART ========== */
+.section-tracking { background: #fff; padding: 64px 24px; overflow: hidden; }
+.section-tracking-inner {
+  max-width: 900px; margin: 0 auto;
+  display: flex; gap: 48px; align-items: flex-start; flex-wrap: wrap;
+}
+.tracking-left { width: 280px; flex-shrink: 0; }
+.tracking-title {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 26px; letter-spacing: -0.22px;
+  color: #2e271e; margin-bottom: 8px;
+}
+.tracking-subtitle { font-size: 14px; color: #635544; line-height: 1.5; margin-bottom: 24px; }
+.tracking-legend { display: flex; flex-direction: column; gap: 12px; }
+.tracking-legend-item { display: flex; align-items: center; gap: 8px; }
+.tracking-legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.tracking-legend-dot.stone { background: #2e271e; }
+.tracking-legend-dot.green { background: #2aa967; }
+.tracking-legend-label { font-size: 15px; font-weight: 500; color: #2e271e; }
+
+.tracking-right { flex: 1; min-width: 300px; position: relative; }
+.chart-area {
+  display: flex; gap: 16px; align-items: flex-end;
+  height: 280px; padding-bottom: 32px; position: relative;
+}
+.chart-year-group {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; position: relative;
+}
+.chart-bars { display: flex; gap: 4px; align-items: flex-end; height: 230px; }
+.chart-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.chart-bar {
+  width: 24px; border-radius: 0;
+  will-change: height;
+  transition: height 0.8s cubic-bezier(0.22,1,0.36,1);
+}
+.chart-bar.stone-bar { background: #2e271e; height: 3px; }
+.chart-bar.green-bar { background: #2aa967; height: 0px; }
+.chart-year-label { font-size: 12px; color: #635544; margin-top: 8px; text-align: center; }
+
+.chart-tooltip {
+  position: absolute; top: 10px; left: 28%;
+  background: #fff; border-radius: 12px; padding: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  min-width: 200px; z-index: 10;
+  opacity: 0; transform: translateY(10px);
+  transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+  pointer-events: none;
+}
+.chart-tooltip.visible { opacity: 1; transform: translateY(0); }
+.chart-tooltip-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+.chart-tooltip-row .label { color: #635544; }
+.chart-tooltip-row .value { font-weight: 700; color: #2e271e; }
+.chart-tooltip-divider { border: none; border-top: 1px solid #e0e0e0; margin: 8px 0; }
+.chart-tooltip-multiplier { font-size: 14px; font-weight: 700; color: #276a43; text-align: center; }
+
+.chart-dashed-line {
+  position: absolute; left: 28%; top: 0; bottom: 32px;
+  width: 1px; border-left: 2px dashed #2aa967;
+  opacity: 0; transition: opacity 0.4s; z-index: 5;
+}
+.chart-dashed-line.visible { opacity: 1; }
+
+/* ========== SECTION 4: DEEPER LOOK ========== */
+.section-deeper { background: #edf4f1; padding: 64px 24px; overflow: hidden; }
+.section-deeper-title {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 26px; letter-spacing: -0.52px;
+  color: #2e271e; margin-bottom: 24px;
+  max-width: 900px; margin-left: auto; margin-right: auto;
+}
+.section-deeper-inner {
+  max-width: 900px; margin: 0 auto;
+  display: flex; gap: 24px; flex-wrap: wrap;
+}
+.deeper-left {
+  width: 363px; flex-shrink: 0;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  padding: 24px; overflow: hidden;
+}
+.deeper-right {
+  flex: 1; min-width: 300px;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+}
+.deeper-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 24px;
+}
+.deeper-header-title { font-size: 16px; font-weight: 700; color: #2e271e; }
+.deeper-dropdown {
+  font-size: 13px; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid #e0e0e0; background: #f5f5f5; color: #635544;
+  font-family: inherit;
+}
+
+/* Donut */
+.donut-wrap { width: 220px; height: 220px; margin: 0 auto 24px; position: relative; }
+.donut-wrap svg { width: 220px; height: 220px; }
+.donut-center-text {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  text-align: center;
+}
+.donut-center-number {
+  font-family: 'Dovetail MVB', serif; font-weight: 500;
+  font-size: 28px; color: #2e271e;
+  transition: opacity 0.4s;
+}
+.donut-center-label {
+  font-size: 11px; color: #635544;
+  transition: opacity 0.4s;
+}
+
+/* Legend chips */
+.legend-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.legend-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: #9e9e9e; padding: 4px 10px;
+  border-radius: 12px; background: #f5f5f5;
+  transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
+  opacity: 0.7;
+}
+.legend-chip .chip-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #d8d8d8; flex-shrink: 0;
+  transition: background 0.3s;
+}
+.legend-chip.filled { color: #2e271e; opacity: 1; }
+
+/* Map */
+.map-container { width: 100%; height: 400px; position: relative; flex: 1; min-height: 400px; }
+#impact-map { width: 100%; height: 100%; }
+.map-empty-chip {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  background: #fff; border-radius: 20px; padding: 8px 16px;
+  font-size: 12px; color: #635544; white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 500;
+  transition: opacity 0.4s;
+}
+.deeper-right .deeper-header { padding: 24px 24px 0; margin-bottom: 16px; }
+
+/* ========== FOOTER ========== */
+.page-footer {
+  background: #f5f5f5; padding: 32px 24px;
+}
+.page-footer-inner {
+  max-width: 900px; margin: 0 auto;
+  font-size: 12px; color: #635544; line-height: 1.6;
+}
+.page-footer-inner p { margin-bottom: 4px; }
+
+/* ========== RESPONSIVE ========== */
+@media (max-width: 768px) {
+  .hero { flex-direction: column; padding: 24px 16px; }
+  .hero-left { width: 100%; }
+  .hero-right { max-width: 100%; }
+  .hero-right img { height: 240px; }
+  .nav-main { padding: 0 16px; }
+  .nav-center { display: none; }
+  .nav-secondary { padding: 0 16px; }
+  .section-borrowers, .section-impact, .section-tracking, .section-deeper { padding: 32px 16px; }
+  .section-borrowers-inner { padding: 32px 16px; }
+  .cards-row { flex-direction: column; align-items: center; }
+  .stat-cards { flex-direction: column; align-items: center; }
+  .stat-card { max-width: 100%; }
+  .quote-row { flex-direction: column; }
+  .quote-photo { width: 100%; }
+  .quote-photo img { height: 240px; }
+  .section-tracking-inner { flex-direction: column; }
+  .tracking-left { width: 100%; }
+  .tracking-right { min-width: 0; width: 100%; }
+  .section-deeper-inner { flex-direction: column; }
+  .deeper-left { width: 100%; }
+  .deeper-right { min-width: 0; }
+  .hero-stats { gap: 16px; }
+  .hero-title { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== PRIMARY NAV ===== -->
+<nav class="nav-main">
+  <div class="nav-left">
+    <a href="#" class="nav-logo">kiva</a>
+    <button class="nav-link-dropdown">
+      Lend
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="#212121" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <div class="nav-center">
+    <div class="nav-search">
+      <svg width="20" height="20" fill="none" stroke="#757575" stroke-width="2"><circle cx="9" cy="9" r="6"/><line x1="14" y1="14" x2="18" y2="18"/></svg>
+      <input type="text" placeholder="Search">
+    </div>
+  </div>
+  <div class="nav-right">
+    <a href="#" class="nav-text-link">Borrow</a>
+    <button class="nav-link-dropdown">
+      About
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="#212121" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="nav-support-btn">Support Kiva</button>
+    <span class="nav-credit-badge">$7</span>
+    <button class="nav-account-btn" aria-label="Account">
+      <svg width="24" height="24" fill="none" stroke="#212121" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    </button>
+  </div>
+</nav>
+
+<!-- ===== SECONDARY NAV ===== -->
+<div class="nav-secondary">
+  <a href="#" class="nav-tab active">Impact</a>
+  <a href="#" class="nav-tab">Manage</a>
+</div>
+
+<!-- ===== HERO (SIDE-BY-SIDE) ===== -->
+<section class="hero">
+  <div class="hero-left" id="hero-left">
+    <img class="hero-avatar" src="https://www.figma.com/api/mcp/asset/6b2cd65a-62ca-4120-a7c3-8a69c33c0d53" alt="Avatar">
+    <div class="hero-label">Paradise Park Cafe</div>
+    <h1 class="hero-title">Welcome to our impact page!</h1>
+    <p class="hero-desc">Over 100 million people have had to leave their homes because of wars and natural disasters. We stand with immigrants and our refugee communities worldwide.</p>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-value">--</div>
+        <div class="hero-stat-label">Total impact</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value">--</div>
+        <div class="hero-stat-label">Lives touched</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value">--</div>
+        <div class="hero-stat-label">Contributors</div>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="hero-share-btn" aria-label="Share">
+        <svg width="20" height="20" fill="none" stroke="#212121" stroke-width="1.5"><path d="M4 12v5a2 2 0 002 2h8a2 2 0 002-2v-5M12 3l4 4M12 3L8 7M12 3v10"/></svg>
+      </button>
+      <button class="btn-outline">Edit Page</button>
+      <button class="btn-primary">Donate</button>
+    </div>
+  </div>
+  <div class="hero-right">
+    <img src="https://www.figma.com/api/mcp/asset/655872f5-d408-4a32-812a-8d711b348778" alt="Cover photo">
+  </div>
+</section>
+
+<!-- ===== SECTION 1: BORROWER CARDS ===== -->
+<section class="section-borrowers" id="section-borrowers">
+  <div class="section-borrowers-inner">
+    <h2 class="section-borrowers-title">These are not just statistics</h2>
+    <p class="section-borrowers-subtitle">More than just numbers - we're helping real people with real solutions</p>
+    <div class="cards-row">
+      <div class="borrower-card" data-card-index="0">
+        <div class="card-skeleton">
+          <div class="skel-image"><div class="skel-icon"></div></div>
+          <div class="skel-body">
+            <div class="skel-line"></div>
+            <div class="skel-line"></div>
+            <div class="skel-line-green"></div>
+          </div>
+        </div>
+        <div class="card-real">
+          <div class="card-img-wrap">
+            <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400&h=300&fit=crop" alt="Amina K.">
+            <div class="card-location">Lebanon</div>
+          </div>
+          <div class="card-body">
+            <div class="card-name">Amina K.</div>
+            <div class="card-desc">Micro-loan to expand her tailoring shop</div>
+            <a href="#" class="card-link">Learn more</a>
+          </div>
+        </div>
+      </div>
+      <div class="borrower-card" data-card-index="1">
+        <div class="card-skeleton">
+          <div class="skel-image"><div class="skel-icon"></div></div>
+          <div class="skel-body">
+            <div class="skel-line"></div>
+            <div class="skel-line"></div>
+            <div class="skel-line-green"></div>
+          </div>
+        </div>
+        <div class="card-real">
+          <div class="card-img-wrap">
+            <img src="https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=400&h=300&fit=crop" alt="Fatima R.">
+            <div class="card-location">Philippines</div>
+          </div>
+          <div class="card-body">
+            <div class="card-name">Fatima R.</div>
+            <div class="card-desc">Loan for clean water access in her village</div>
+            <a href="#" class="card-link">Learn more</a>
+          </div>
+        </div>
+      </div>
+      <div class="borrower-card" data-card-index="2">
+        <div class="card-skeleton">
+          <div class="skel-image"><div class="skel-icon"></div></div>
+          <div class="skel-body">
+            <div class="skel-line"></div>
+            <div class="skel-line"></div>
+            <div class="skel-line-green"></div>
+          </div>
+        </div>
+        <div class="card-real">
+          <div class="card-img-wrap">
+            <img src="https://images.unsplash.com/photo-1580894908361-967195033215?w=400&h=300&fit=crop" alt="Esperanza M.">
+            <div class="card-location">Kenya</div>
+          </div>
+          <div class="card-body">
+            <div class="card-name">Esperanza M.</div>
+            <div class="card-desc">Funding for organic farming supplies</div>
+            <a href="#" class="card-link">Learn more</a>
+          </div>
+        </div>
+      </div>
+      <div class="borrower-card" data-card-index="3">
+        <div class="card-skeleton">
+          <div class="skel-image"><div class="skel-icon"></div></div>
+          <div class="skel-body">
+            <div class="skel-line"></div>
+            <div class="skel-line"></div>
+            <div class="skel-line-green"></div>
+          </div>
+        </div>
+        <div class="card-real">
+          <div class="card-img-wrap">
+            <img src="https://images.unsplash.com/photo-1611432579699-484f7990b127?w=400&h=300&fit=crop" alt="Nadia S.">
+            <div class="card-location">Colombia</div>
+          </div>
+          <div class="card-body">
+            <div class="card-name">Nadia S.</div>
+            <div class="card-desc">Loan to start a small grocery business</div>
+            <a href="#" class="card-link">Learn more</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <a href="#" class="cta-btn">Make your first donation</a>
+  </div>
+</section>
+
+<!-- ===== SECTION 2: IMPACT STATS ===== -->
+<section class="section-impact" id="section-impact">
+  <div class="section-impact-inner">
+    <h2 class="section-impact-title">Kiva helps people improve their lives on their own terms</h2>
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-ring-wrap">
+          <svg viewBox="0 0 48 48">
+            <circle class="stat-ring-bg" cx="24" cy="24" r="18"/>
+            <circle class="stat-ring-fg" cx="24" cy="24" r="18"/>
+          </svg>
+        </div>
+        <div class="stat-text">91% reported an improvement in quality of life*</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-ring-wrap">
+          <svg viewBox="0 0 48 48">
+            <circle class="stat-ring-bg" cx="24" cy="24" r="18"/>
+            <circle class="stat-ring-fg" cx="24" cy="24" r="18"/>
+          </svg>
+        </div>
+        <div class="stat-text">88% reported an increase in their ability to manage their finances*</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-ring-wrap">
+          <svg viewBox="0 0 48 48">
+            <circle class="stat-ring-bg" cx="24" cy="24" r="18"/>
+            <circle class="stat-ring-fg" cx="24" cy="24" r="18"/>
+          </svg>
+        </div>
+        <div class="stat-text">89% reported an increase in their ability to achieve a financial goal*</div>
+      </div>
+    </div>
+    <div class="quote-row">
+      <div class="quote-photo">
+        <img src="https://www.figma.com/api/mcp/asset/435e7284-89ba-4e91-9617-5261912afcfd" alt="Borrower portrait">
+      </div>
+      <div class="quote-content">
+        <blockquote class="quote-text">"After receiving the credit, my life changed. I know that I have a job, I have something to work on. I am contributing to my house. I have money."</blockquote>
+        <div class="quote-attr"><strong>Neriman</strong> from Turkey</div>
+        <button class="quote-share-btn">
+          <svg width="14" height="14" fill="none" stroke="#276a43" stroke-width="2"><path d="M4 8l3-3 3 3M7 5v7"/><rect x="1" y="1" width="12" height="12" rx="3"/></svg>
+          Share
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION 3: BAR CHART ===== -->
+<section class="section-tracking" id="section-tracking">
+  <div class="section-tracking-inner">
+    <div class="tracking-left">
+      <h2 class="tracking-title">Tracking our lasting impact</h2>
+      <p class="tracking-subtitle">See how your donations create a ripple effect that extends far beyond the initial contribution.</p>
+      <div class="tracking-legend">
+        <div class="tracking-legend-item">
+          <div class="tracking-legend-dot stone"></div>
+          <span class="tracking-legend-label" id="donated-value">$-- donated</span>
+        </div>
+        <div class="tracking-legend-item">
+          <div class="tracking-legend-dot green"></div>
+          <span class="tracking-legend-label" id="projected-value">$-- Projected 5-year impact**</span>
+        </div>
+      </div>
+    </div>
+    <div class="tracking-right">
+      <div class="chart-dashed-line" id="chart-dashed"></div>
+      <div class="chart-tooltip" id="chart-tooltip">
+        <div class="chart-tooltip-row"><span class="label">Donations</span><span class="value">$850</span></div>
+        <div class="chart-tooltip-row"><span class="label">Projected Impact</span><span class="value">$1,340</span></div>
+        <hr class="chart-tooltip-divider">
+        <div class="chart-tooltip-multiplier">1.55x multiplier effect</div>
+      </div>
+      <div class="chart-area" id="chart-area">
+        <div class="chart-year-group">
+          <div class="chart-bars">
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="0"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="0"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+          </div>
+          <div class="chart-year-label">2026</div>
+        </div>
+        <div class="chart-year-group">
+          <div class="chart-bars">
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="18"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="63"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+          </div>
+          <div class="chart-year-label">2027</div>
+        </div>
+        <div class="chart-year-group">
+          <div class="chart-bars">
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="64"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="98"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+          </div>
+          <div class="chart-year-label">2028</div>
+        </div>
+        <div class="chart-year-group">
+          <div class="chart-bars">
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="147"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="175"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+          </div>
+          <div class="chart-year-label">2029</div>
+        </div>
+        <div class="chart-year-group">
+          <div class="chart-bars">
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="190"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+            <div class="chart-bar-col"><div class="chart-bar green-bar" data-target-h="205"></div><div class="chart-bar stone-bar" data-target-h="76"></div></div>
+          </div>
+          <div class="chart-year-label">2030</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION 4: DEEPER LOOK ===== -->
+<section class="section-deeper" id="section-deeper">
+  <h2 class="section-deeper-title">A deeper look at our impact</h2>
+  <div class="section-deeper-inner">
+    <div class="deeper-left">
+      <div class="deeper-header">
+        <span class="deeper-header-title">By category</span>
+        <select class="deeper-dropdown" disabled><option>Gender</option></select>
+      </div>
+      <div class="donut-wrap">
+        <svg viewBox="0 0 220 220" id="donut-svg">
+          <circle cx="110" cy="110" r="85" fill="none" stroke="#e8e8e8" stroke-width="28" id="donut-bg"/>
+        </svg>
+        <div class="donut-center-text">
+          <div class="donut-center-number" id="donut-center-num">0%</div>
+          <div class="donut-center-label" id="donut-center-lbl">No categories yet</div>
+        </div>
+      </div>
+      <div class="legend-chips" id="legend-chips">
+        <div class="legend-chip" data-cat="agriculture"><span class="chip-dot"></span><span class="chip-text">Agriculture --%</span></div>
+        <div class="legend-chip" data-cat="eco"><span class="chip-dot"></span><span class="chip-text">Eco-friendly --%</span></div>
+        <div class="legend-chip" data-cat="services"><span class="chip-dot"></span><span class="chip-text">Services --%</span></div>
+        <div class="legend-chip" data-cat="water"><span class="chip-dot"></span><span class="chip-text">Water/Sanitation --%</span></div>
+        <div class="legend-chip" data-cat="food"><span class="chip-dot"></span><span class="chip-text">Food --%</span></div>
+        <div class="legend-chip" data-cat="other"><span class="chip-dot"></span><span class="chip-text">See other --%</span></div>
+      </div>
+    </div>
+    <div class="deeper-right">
+      <div class="deeper-header">
+        <span class="deeper-header-title">By region</span>
+      </div>
+      <div class="map-container">
+        <div id="impact-map"></div>
+        <div class="map-empty-chip" id="map-empty-chip">Start donating to see your regional impact</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer class="page-footer">
+  <div class="page-footer-inner">
+    <p>*From clients of Kiva Lending Partners surveyed by independent researchers 60 Decibels.</p>
+    <p>**Projection disclaimers go here - copy is in progress</p>
+  </div>
+</footer>
+
+<script>
+// ========== HERO ENTRANCE ANIMATION ==========
+(function() {
+  var heroLeft = document.getElementById('hero-left');
+  setTimeout(function() {
+    heroLeft.classList.add('entered');
+  }, 300);
+})();
+
+// ========== UTILITIES ==========
+function animateValue(el, start, end, duration, prefix, suffix) {
+  var startTime = performance.now();
+  function tick(now) {
+    var elapsed = now - startTime;
+    var progress = Math.min(elapsed / duration, 1);
+    var eased = 1 - Math.pow(1 - progress, 3);
+    var current = Math.round(start + (end - start) * eased);
+    el.textContent = prefix + current.toLocaleString() + suffix;
+    if (progress < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function createLoop(section, opts) {
+  var timers = [];
+  var running = false;
+
+  function clearTimers() {
+    timers.forEach(function(t) { clearTimeout(t); });
+    timers = [];
+  }
+
+  function schedule(fn, delay) {
+    var t = setTimeout(fn, delay);
+    timers.push(t);
+    return t;
+  }
+
+  function loop() {
+    if (!running) return;
+    clearTimers();
+    opts.reset();
+    schedule(function() {
+      if (!running) return;
+      opts.animate(function() {
+        schedule(function() {
+          if (!running) return;
+          opts.reverse(function() {
+            schedule(function() { loop(); }, opts.emptyHold || 2000);
+          });
+        }, opts.holdTime || 3000);
+      });
+    }, opts.startHold || 2000);
+  }
+
+  var observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting && !running) {
+        running = true;
+        loop();
+      } else if (!entry.isIntersecting && running) {
+        running = false;
+        clearTimers();
+        opts.reset();
+      }
+    });
+  }, { threshold: opts.threshold || 0.9 });
+
+  observer.observe(section);
+}
+
+// ========== SECTION 1: BORROWER CARDS ==========
+(function() {
+  var section = document.getElementById('section-borrowers');
+  var cards = section.querySelectorAll('.borrower-card');
+
+  function resetCards() {
+    cards.forEach(function(c) { c.classList.remove('revealed'); });
+  }
+
+  function revealCards(callback) {
+    cards[0].classList.add('revealed');
+    setTimeout(function() { cards[1].classList.add('revealed'); }, 800);
+    setTimeout(function() { cards[2].classList.add('revealed'); }, 1600);
+    setTimeout(function() {
+      cards[3].classList.add('revealed');
+      if (callback) setTimeout(callback, 600);
+    }, 2400);
+  }
+
+  function reverseCards(callback) {
+    cards.forEach(function(c) { c.classList.remove('revealed'); });
+    if (callback) setTimeout(callback, 600);
+  }
+
+  createLoop(section, {
+    startHold: 2000,
+    holdTime: 3000,
+    emptyHold: 2000,
+    reset: resetCards,
+    animate: revealCards,
+    reverse: reverseCards
+  });
+})();
+
+// ========== SECTION 2: ENTRANCE ANIMATIONS (ONE-TIME) ==========
+(function() {
+  var section = document.getElementById('section-impact');
+  var title = section.querySelector('.section-impact-title');
+  var statCards = section.querySelectorAll('.stat-card');
+  var photo = section.querySelector('.quote-photo');
+  var quoteContent = section.querySelector('.quote-content');
+  var entered = false;
+
+  var observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting && !entered) {
+        entered = true;
+        title.classList.add('entered');
+        setTimeout(function() {
+          statCards.forEach(function(c) { c.classList.add('entered'); });
+        }, 300);
+        setTimeout(function() {
+          photo.classList.add('entered');
+          quoteContent.classList.add('entered');
+        }, 600);
+      }
+    });
+  }, { threshold: 0.9 });
+
+  observer.observe(section);
+})();
+
+// ========== SECTION 3: BAR CHART ==========
+(function() {
+  var section = document.getElementById('section-tracking');
+  var donatedEl = document.getElementById('donated-value');
+  var projectedEl = document.getElementById('projected-value');
+  var tooltip = document.getElementById('chart-tooltip');
+  var dashedLine = document.getElementById('chart-dashed');
+  var stoneBars = section.querySelectorAll('.stone-bar');
+  var greenBars = section.querySelectorAll('.green-bar');
+
+  function resetChart() {
+    donatedEl.textContent = '$-- donated';
+    projectedEl.textContent = '$-- Projected 5-year impact**';
+    stoneBars.forEach(function(b) { b.style.height = '3px'; });
+    greenBars.forEach(function(b) { b.style.height = '0px'; });
+    tooltip.classList.remove('visible');
+    dashedLine.classList.remove('visible');
+  }
+
+  function animateChart(callback) {
+    animateValue(donatedEl, 0, 850, 1500, '$', ' donated');
+    animateValue(projectedEl, 0, 2003, 1500, '$', ' Projected 5-year impact**');
+
+    stoneBars.forEach(function(bar, i) {
+      setTimeout(function() {
+        bar.style.height = bar.getAttribute('data-target-h') + 'px';
+      }, i * 100);
+    });
+
+    setTimeout(function() {
+      greenBars.forEach(function(bar, i) {
+        setTimeout(function() {
+          var h = bar.getAttribute('data-target-h');
+          bar.style.height = h + 'px';
+        }, i * 100);
+      });
+    }, 1200);
+
+    setTimeout(function() {
+      tooltip.classList.add('visible');
+      dashedLine.classList.add('visible');
+      if (callback) callback();
+    }, 2500);
+  }
+
+  function reverseChart(callback) {
+    tooltip.classList.remove('visible');
+    dashedLine.classList.remove('visible');
+    greenBars.forEach(function(b) { b.style.height = '0px'; });
+    setTimeout(function() {
+      stoneBars.forEach(function(b) { b.style.height = '3px'; });
+    }, 400);
+    donatedEl.textContent = '$-- donated';
+    projectedEl.textContent = '$-- Projected 5-year impact**';
+    if (callback) setTimeout(callback, 1000);
+  }
+
+  createLoop(section, {
+    startHold: 2000,
+    holdTime: 4000,
+    emptyHold: 2000,
+    reset: resetChart,
+    animate: animateChart,
+    reverse: reverseChart
+  });
+})();
+
+// ========== SECTION 4: DONUT + MAP ==========
+(function() {
+  var section = document.getElementById('section-deeper');
+  var donutSvg = document.getElementById('donut-svg');
+  var donutBg = document.getElementById('donut-bg');
+  var donutCenterNum = document.getElementById('donut-center-num');
+  var donutCenterLbl = document.getElementById('donut-center-lbl');
+  var legendChips = document.querySelectorAll('.legend-chip');
+  var mapEmptyChip = document.getElementById('map-empty-chip');
+
+  var categories = [
+    { name: 'Agriculture', pct: 28, color: '#276a43', key: 'agriculture' },
+    { name: 'Eco-friendly', pct: 28, color: '#daa520', key: 'eco' },
+    { name: 'Services', pct: 17, color: '#c0604e', key: 'services' },
+    { name: 'Water/Sanitation', pct: 13, color: '#1a3a5c', key: 'water' },
+    { name: 'Food', pct: 12, color: '#6b4c9a', key: 'food' },
+    { name: 'See other', pct: 5, color: '#78c79f', key: 'other' }
+  ];
+
+  // Cumulative percentages for center counter
+  var cumulativePcts = [];
+  var runningPct = 0; // start at 0%
+  var targetPct = 80;
+  var totalCatPct = 0;
+  categories.forEach(function(cat) { totalCatPct += cat.pct; });
+  var pctRange = targetPct; // 80% to distribute from 0
+  var cumSum = 0;
+  categories.forEach(function(cat) {
+    cumSum += cat.pct;
+    cumulativePcts.push(Math.round((cumSum / totalCatPct) * pctRange));
+  });
+
+  var highlightColors = ['#276A43', '#78C79F'];
+  var countries = [
+    { name: 'Brazil', lat: -15, lng: -47, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'India', lat: 20, lng: 78, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Kenya', lat: 0, lng: 37, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Philippines', lat: 12, lng: 122, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Cambodia', lat: 12, lng: 105, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Lebanon', lat: 34, lng: 36, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Mexico', lat: 23, lng: -102, color: highlightColors[Math.random() > 0.5 ? 0 : 1] },
+    { name: 'Colombia', lat: 4, lng: -74, color: highlightColors[Math.random() > 0.5 ? 0 : 1] }
+  ];
+
+  // Initialize Leaflet map
+  var map = L.map('impact-map', {
+    zoomControl: false,
+    dragging: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    boxZoom: false,
+    keyboard: false,
+    touchZoom: false,
+    attributionControl: false
+  }).setView([15, 30], 2);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19
+  }).addTo(map);
+
+  var mapMarkers = [];
+  var avatarMarkers = [];
+  var countryLayers = [];
+  var worldGeoData = null;
+  var segments = [];
+
+  // Pre-fetch world GeoJSON (lightweight 110m simplified)
+  fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { worldGeoData = data; })
+    .catch(function() { worldGeoData = null; });
+  var radius = 85;
+  var circumference = 2 * Math.PI * radius;
+  var centerCounterRAF = null;
+
+  function createSegments() {
+    segments.forEach(function(s) { s.remove(); });
+    segments = [];
+    var offset = 0;
+
+    categories.forEach(function(cat) {
+      var segLen = (cat.pct / 100) * circumference;
+      var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', '110');
+      circle.setAttribute('cy', '110');
+      circle.setAttribute('r', String(radius));
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', cat.color);
+      circle.setAttribute('stroke-width', '28');
+      circle.setAttribute('stroke-dasharray', '0 ' + circumference);
+      circle.setAttribute('stroke-dashoffset', String(-offset));
+      circle.style.transform = 'rotate(-90deg)';
+      circle.style.transformOrigin = 'center';
+      circle.style.transition = 'stroke-dasharray 0.6s cubic-bezier(0.22,1,0.36,1)';
+      circle.dataset.segLen = segLen;
+      donutSvg.appendChild(circle);
+      segments.push(circle);
+      offset += segLen;
+    });
+  }
+
+  function animateCenterCount(from, to, duration) {
+    if (centerCounterRAF) cancelAnimationFrame(centerCounterRAF);
+    var startTime = performance.now();
+    function tick(now) {
+      var elapsed = now - startTime;
+      var progress = Math.min(elapsed / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      var current = Math.round(from + (to - from) * eased);
+      donutCenterNum.textContent = current + '%';
+      if (progress < 1) {
+        centerCounterRAF = requestAnimationFrame(tick);
+      }
+    }
+    centerCounterRAF = requestAnimationFrame(tick);
+  }
+
+  function resetSection4() {
+    if (centerCounterRAF) cancelAnimationFrame(centerCounterRAF);
+    segments.forEach(function(s) { s.remove(); });
+    segments = [];
+    donutBg.style.opacity = '1';
+    donutBg.style.transition = 'opacity 0.4s';
+    donutCenterNum.textContent = '0%';
+    donutCenterLbl.textContent = 'No categories yet';
+
+    legendChips.forEach(function(chip, i) {
+      chip.classList.remove('filled');
+      chip.style.opacity = '0.7';
+      var dot = chip.querySelector('.chip-dot');
+      var txt = chip.querySelector('.chip-text');
+      dot.style.background = '#d8d8d8';
+      txt.textContent = categories[i].name + ' --%';
+    });
+
+    mapMarkers.forEach(function(m) { map.removeLayer(m); });
+    avatarMarkers.forEach(function(m) { map.removeLayer(m); });
+    countryLayers.forEach(function(l) { map.removeLayer(l); });
+    mapMarkers = [];
+    avatarMarkers = [];
+    countryLayers = [];
+    mapEmptyChip.style.opacity = '1';
+    map.setView([15, 30], 2, { animate: false });
+  }
+
+  function animateSection4(callback) {
+    createSegments();
+    donutBg.style.transition = 'opacity 0.4s';
+    donutBg.style.opacity = '0';
+
+    var delay = 0;
+    var segDelays = [500, 500, 400, 400, 300, 200];
+    var prevPct = 0;
+
+    segments.forEach(function(seg, i) {
+      setTimeout(function() {
+        var segLen = parseFloat(seg.dataset.segLen);
+        seg.setAttribute('stroke-dasharray', segLen + ' ' + (circumference - segLen));
+
+        // Light up the corresponding legend chip
+        var chip = legendChips[i];
+        chip.classList.add('filled');
+        chip.style.opacity = '1';
+        chip.querySelector('.chip-dot').style.background = categories[i].color;
+        chip.querySelector('.chip-text').textContent = categories[i].name + ' ' + categories[i].pct + '%';
+
+        // Animate center number up to cumulative percentage
+        var targetNum = cumulativePcts[i];
+        animateCenterCount(prevPct, targetNum, 400);
+        prevPct = targetNum;
+
+        // Update label on first category
+        if (i === 0) {
+          donutCenterLbl.textContent = 'categories';
+        }
+      }, delay);
+      delay += segDelays[i];
+    });
+
+    // Map markers
+    mapEmptyChip.style.opacity = '0';
+    var mapDelay = delay;
+
+    countries.forEach(function(country, i) {
+      setTimeout(function() {
+        // Highlight country region (synced with marker appearance)
+        if (worldGeoData) {
+          var feature = null;
+          for (var f = 0; f < worldGeoData.features.length; f++) {
+            if (worldGeoData.features[f].properties.name === country.name) {
+              feature = worldGeoData.features[f];
+              break;
+            }
+          }
+          if (feature) {
+            var layer = L.geoJSON(feature, {
+              style: {
+                fillColor: country.color,
+                fillOpacity: 0,
+                color: country.color,
+                weight: 1,
+                opacity: 0
+              },
+              interactive: false
+            }).addTo(map);
+            countryLayers.push(layer);
+            // Fade in the country fill over 700ms
+            var startTime = performance.now();
+            (function fadeIn(lyr) {
+              requestAnimationFrame(function tick(now) {
+                var p = Math.min((now - startTime) / 700, 1);
+                var eased = 1 - Math.pow(1 - p, 2);
+                lyr.setStyle({ fillOpacity: 0.32 * eased, opacity: 0.5 * eased });
+                if (p < 1) requestAnimationFrame(tick);
+              });
+            })(layer);
+          }
+        }
+
+        var pulseIcon = L.divIcon({
+          className: '',
+          html: '<div style="position:relative;width:30px;height:30px;">' +
+            '<div style="position:absolute;top:50%;left:50%;width:10px;height:10px;background:#2aa967;border-radius:50%;transform:translate(-50%,-50%) scale(0);opacity:0;animation:markerPopIn 0.5s cubic-bezier(0.22,1,0.36,1) forwards;"></div>' +
+            '<div style="position:absolute;top:50%;left:50%;width:10px;height:10px;background:#2aa967;border-radius:50%;opacity:0.4;animation:markerPulse 1.5s ease-out 0.3s infinite;"></div>' +
+          '</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        var marker = L.marker([country.lat, country.lng], { icon: pulseIcon, interactive: false }).addTo(map);
+        mapMarkers.push(marker);
+      }, mapDelay + i * 200);
+    });
+
+    // Avatar markers
+    var avatarDelay = mapDelay + countries.length * 200 + 500;
+    countries.forEach(function(country, i) {
+      setTimeout(function() {
+        var avatarIcon = L.divIcon({
+          className: '',
+          html: '<div style="width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.15);overflow:hidden;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);opacity:0;animation:markerPopIn 0.4s cubic-bezier(0.22,1,0.36,1) forwards;">' +
+            '<img src="https://www.figma.com/api/mcp/asset/6b2cd65a-62ca-4120-a7c3-8a69c33c0d53" style="width:100%;height:100%;object-fit:cover;">' +
+          '</div>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        var marker = L.marker([country.lat, country.lng], { icon: avatarIcon, interactive: false }).addTo(map);
+        avatarMarkers.push(marker);
+      }, avatarDelay + i * 150);
+    });
+
+    // Pan map slightly
+    setTimeout(function() {
+      map.setView([10, 50], 2, { animate: true, duration: 1.5 });
+      if (callback) callback();
+    }, avatarDelay + countries.length * 150 + 300);
+  }
+
+  function reverseSection4(callback) {
+    if (centerCounterRAF) cancelAnimationFrame(centerCounterRAF);
+
+    // Remove avatars
+    avatarMarkers.forEach(function(m) { map.removeLayer(m); });
+    avatarMarkers = [];
+
+    setTimeout(function() {
+      mapMarkers.forEach(function(m) { map.removeLayer(m); });
+      mapMarkers = [];
+      mapEmptyChip.style.opacity = '1';
+      map.setView([15, 30], 2, { animate: true, duration: 1 });
+      // Fade out country highlights
+      var fadeStart = performance.now();
+      var layersToFade = countryLayers.slice();
+      (function fadeOut() {
+        requestAnimationFrame(function tick(now) {
+          var p = Math.min((now - fadeStart) / 500, 1);
+          var eased = 1 - p;
+          layersToFade.forEach(function(lyr) {
+            lyr.setStyle({ fillOpacity: 0.32 * eased, opacity: 0.5 * eased });
+          });
+          if (p < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            layersToFade.forEach(function(lyr) { map.removeLayer(lyr); });
+            countryLayers = [];
+          }
+        });
+      })();
+    }, 400);
+
+    // Retract donut segments one by one in reverse
+    var reverseDelay = 0;
+    for (var i = segments.length - 1; i >= 0; i--) {
+      (function(idx) {
+        setTimeout(function() {
+          segments[idx].setAttribute('stroke-dasharray', '0 ' + circumference);
+          // Grey out corresponding chip
+          var chip = legendChips[idx];
+          chip.classList.remove('filled');
+          chip.style.opacity = '0.7';
+          chip.querySelector('.chip-dot').style.background = '#d8d8d8';
+          chip.querySelector('.chip-text').textContent = categories[idx].name + ' --%';
+
+          // Animate center number down
+          var prevTarget = idx > 0 ? cumulativePcts[idx - 1] : 0;
+          animateCenterCount(cumulativePcts[idx], prevTarget, 300);
+        }, reverseDelay);
+        reverseDelay += 150;
+      })(i);
+    }
+
+    setTimeout(function() {
+      donutBg.style.opacity = '1';
+      segments.forEach(function(s) { s.remove(); });
+      segments = [];
+      donutCenterNum.textContent = '0%';
+      donutCenterLbl.textContent = 'No categories yet';
+    }, reverseDelay + 400);
+
+    if (callback) setTimeout(callback, reverseDelay + 800);
+  }
+
+  createLoop(section, {
+    startHold: 2000,
+    holdTime: 4000,
+    emptyHold: 2000,
+    reset: resetSection4,
+    animate: animateSection4,
+    reverse: reverseSection4
+  });
+})();
+</script>
+</body>
+</html>
